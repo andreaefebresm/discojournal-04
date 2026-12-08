@@ -2,7 +2,7 @@
   <div class="modal-backdrop" :class="{ open: !!house }" :style="{ '--accent': accentColor }" @click.self="$emit('close')">
     <div v-if="house" class="modal-shell">
       <div class="modal-glow" aria-hidden="true"></div>
-      <div :key="house.slug" class="modal-window" role="dialog" aria-modal="true" :aria-label="`Isola 0${house.number} — ${house.title}`">
+      <div :key="house.slug" class="modal-window" role="dialog" aria-modal="true" :aria-label="`Island 0${house.number} — ${house.title}`">
         <!-- griglia di quadratini che "costruisce" il modal all'apertura (richiesta
              esplicita: "animazione tipo griglia che si forma a quadrati") — ogni tile appare
              e sparisce con un ritardo crescente dal centro verso i bordi, poi resta il modal
@@ -25,8 +25,8 @@
             <NuxtLink
               :to="`/articolo/${house.slug}`"
               class="modal-open"
-              :aria-label="`Apri '${house.title}' in una pagina dedicata`"
-              title="Apri in una pagina dedicata"
+              :aria-label="`Open '${house.title}' on its own page`"
+              title="Open on its own page"
               @click="$emit('close')"
             >
               <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
@@ -34,7 +34,7 @@
                 <path d="M11 3h6v6M17 3l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </NuxtLink>
-            <button class="modal-close" type="button" aria-label="Chiudi" @click="$emit('close')">✕</button>
+            <button class="modal-close" type="button" aria-label="Close" @click="$emit('close')">✕</button>
           </div>
         </div>
         <div class="modal-body">
@@ -112,7 +112,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
 
 <style>
-/* non scoped sull'essenziale: v-html inserisce markup che lo scoping non raggiungerebbe */
+/* non scoped sull'essenziale: v-html inserisce markup che lo scoping non raggiungerebbe.
+   Per questo i selettori sono normali (".modal-body .classe"), mai ":deep()". */
 .modal-backdrop{
   display:none;
   position:fixed; inset:0;
@@ -231,6 +232,13 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0));
   pointer-events:none;
 }
+/* titolo nella barra in EB Garamond (se non lo vuoi, cancella questo blocco) */
+.modal-titlebar > span{
+  font-family: "EB Garamond", Garamond, Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: .01em;
+}
 .modal-actions{ position:relative; display:flex; align-items:center; gap:8px; }
 /* bottoni "a disco", in rilievo — luce in alto/sinistra, ombra in basso/destra come un
    tasto fisico; in hover/press si "schiacciano" (ombre invertite). */
@@ -263,15 +271,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 }
 @keyframes modalContentIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }
 .modal-excerpt{ font-style:italic; color:var(--ink-soft); }
-/* ---- stili di testo differenziati dentro l'articolo: paragrafo normale, sottotitolo (h3),
-   citazione/estratto (blockquote), grassetto/corsivo/link inline — così il corpo non è più
-   un unico blocco uniforme di testo. */
+
+/* ---- stili di testo dentro l'articolo: paragrafo normale, citazione/estratto (blockquote),
+   grassetto/corsivo/link inline. (H3 = testi pubblicitari, vedi più sotto.) */
 .modal-body p{ font-family: "Valley Sans", -apple-system, "Helvetica Neue", Arial, sans-serif; font-size:15px; line-height:1.7; color:var(--ink); margin:0 0 16px; }
-.modal-body h3{
-  font-family: "Valley Sans", -apple-system, "Helvetica Neue", Arial, sans-serif;
-  font-size: 20px; font-weight: normal; font-style: italic;
-  color: var(--ink); margin: 28px 0 10px;
-}
 .modal-body blockquote{
   margin: 20px 0; padding: 4px 0 4px 18px;
   border-left: 3px solid #c9a86a;
@@ -284,13 +287,32 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 .modal-body a{ color:#8a5a2b; text-decoration:underline; text-underline-offset:2px; }
 .modal-body a:hover{ color:#b3752f; }
 
-/* ---- media incorporati nel Rich Text (immagini/gif/video) — "grandi come la finestra
-   dell'articolo" (richiesto): piena larghezza della colonna di testo, non della viewport.
+/* ---- media incorporati nel Rich Text (immagini/gif/video): dimensione reale, centrati;
+   non vengono ingranditi oltre l'originale, ma si restringono se più larghi della colonna.
    Vedi app/utils/article.ts → renderEmbeddedAsset per come nasce il markup .rt-media. */
-.modal-body .rt-media{ margin: 24px 0; }
+.modal-body .rt-media{ margin: 24px 0; text-align: center; }
 .modal-body .rt-media img,
-.modal-body .rt-media video{ display:block; width:100%; height:auto; border-radius:4px; }
+.modal-body .rt-media video{
+  display: block;
+  margin: 0 auto;
+  width: auto;          /* dimensione reale: non viene ingrandita oltre l'originale */
+  max-width: 100%;      /* ma se è più larga della colonna si adatta (mai oltre) */
+  height: auto;         /* proporzioni sempre quelle originali */
+  border-radius: 4px;
+}
 .modal-body .rt-file{ margin: 16px 0; }
+
+/* ---- video YouTube incorporati (link da solo in un paragrafo): 16:9, larghezza colonna ---- */
+.modal-body .rt-video{
+  position: relative; width: 100%; aspect-ratio: 16 / 9;
+  margin: 24px 0; border-radius: 4px; overflow: hidden; background: #000;
+}
+.modal-body .rt-video iframe{
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+}
+
+/* ---- testi di canzoni/versi (righe con Shift+Enter): interlinea ridotta ---- */
+.modal-body .rt-verse{ line-height: 1.35; }
 
 /* ---- protocollo: tutto il testo marcato con il mark "Code" (o titoli h5) in IBM Plex Mono ---- */
 .modal-body code,
@@ -322,16 +344,18 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   font-size: 13px; line-height:1.6; color:#6b6558; margin:0 0 8px;
 }
 
-/* ---- Strata: titolo/sottotitolo/autrice (EB Garamond, centrati) ---- */
+/* ---- Strata: titolo (Heading 1) e sottotitolo/autrice (Heading 2 o 4), EB Garamond centrati ---- */
 .modal-body .rt-title,
 .modal-body .rt-sub{
   font-family: "EB Garamond", Garamond, Georgia, serif;
   text-align: center;
   color: var(--ink);
 }
-.modal-body .rt-title{
+.modal-body h2.rt-title{
+  font-family: "EB Garamond", Garamond, Georgia, serif !important;
   font-size: 40px; font-weight: 700; line-height: 1.1;
-  margin: 8px 0 10px; letter-spacing: .02em;
+  letter-spacing: .02em;
+  margin: 8px 0 10px;
 }
 .modal-body .rt-sub{
   font-size: 19px; line-height: 1.4; margin: 0 0 6px;
@@ -358,7 +382,9 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 .modal-body .rt-proto strong{
   font-family: inherit; font-weight: 700;
 }
-/* ---- testi pubblicitari / governativi (Heading 3 in Contentful): Helvetica, grassetto, maiuscolo ---- */
+
+/* ---- testi pubblicitari / governativi (Heading 3 in Contentful): Helvetica, grassetto, maiuscolo.
+   Attenzione: vale per TUTTI gli H3 degli articoli. ---- */
 .modal-body h3{
   font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-weight: 700;
@@ -369,23 +395,5 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
   line-height: 1.4;
   color: var(--ink);
   margin: 28px 0 14px;
-}
-.modal-body h2.rt-title{
-  font-family: "EB Garamond", Garamond, Georgia, serif !important;
-  text-align: center;
-  font-size: 40px; font-weight: 700; line-height: 1.1;
-  letter-spacing: .02em;
-  margin: 8px 0 10px;
-}
-
-.modal-body .rt-media{ margin: 24px 0; text-align: center; }
-.modal-body .rt-media img,
-.modal-body .rt-media video{
-  display: block;
-  margin: 0 auto;
-  width: auto;          /* dimensione reale: non viene ingrandita oltre l'originale */
-  max-width: 100%;      /* ma se è più larga della colonna si adatta (mai oltre) */
-  height: auto;         /* proporzioni sempre quelle originali */
-  border-radius: 4px;
 }
 </style>
