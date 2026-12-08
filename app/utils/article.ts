@@ -39,7 +39,7 @@ function renderEmbeddedAsset(node: any): string {
   return `<p class="rt-file"><a href="${url}" target="_blank" rel="noopener">${alt || "Scarica il file"}</a></p>`;
 }
 
-// testo semplice di un nodo (ricorsivo) — serve per riconoscere "***" e "<SIGNAL LOST…"
+// testo semplice di un nodo (ricorsivo) — serve per riconoscere "***", "<SIGNAL LOST…", versi
 function plainText(node: any): string {
   if (!node) return "";
   if (typeof node.value === "string") return node.value;
@@ -53,8 +53,26 @@ function isAdText(s: string): boolean {
   return letters.length >= 4 && letters === letters.toUpperCase();
 }
 
-// "state" ricorda, tra un campo Rich Text e il successivo, se siamo già nel messaggio di
-// fine trasmissione (da "<SIGNAL LOST" in poi tutti i paragrafi usano il font protocollo).
+// --- YouTube: un paragrafo che contiene SOLO un link YouTube diventa un lettore incorporato ---
+function youtubeId(url: string): string | null {
+  const m = url.trim().match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1]! : null;
+}
+// se il paragrafo contiene un solo elemento (link o testo), ne restituisce l'URL
+function soleUrl(node: any): string | null {
+  const parts = (node.content || []).filter((n: any) => !(n.nodeType === "text" && !String(n.value).trim()));
+  if (parts.length !== 1) return null;
+  const p = parts[0];
+  if (p.nodeType === "hyperlink") return p.data?.uri || null;
+  if (p.nodeType === "text") return String(p.value).trim();
+  return null;
+}
+function youtubeEmbed(id: string): string {
+  return `<div class="rt-video"><iframe src="https://www.youtube-nocookie.com/embed/${id}" title="YouTube video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`;
+}
+
+// "state" ricorda, tra un campo Rich Text e il successivo, se siamo dentro il blocco
+// protocollo o già nel messaggio di fine trasmissione (font protocollo).
 type RenderState = { end: boolean; proto: boolean };
 
 function makeOptions(state: RenderState) {
@@ -73,6 +91,11 @@ function makeOptions(state: RenderState) {
       [BLOCKS.HR]: () => { state.proto = false; return "<hr/>"; },
 
       [BLOCKS.PARAGRAPH]: (node: any, next: any) => {
+        // link YouTube da solo in un paragrafo → lettore incorporato
+        const url = soleUrl(node);
+        const vid = url ? youtubeId(url) : null;
+        if (vid) return youtubeEmbed(vid);
+
         const t = plainText(node).trim();
         if (/^(\*\s*){3,}$/.test(t)) {
           state.proto = false;
@@ -85,7 +108,14 @@ function makeOptions(state: RenderState) {
         if (t.startsWith("<SIGNAL LOST")) state.end = true;
 
         const mono = state.proto || state.end;
-        const html = `<p${mono ? ' class="rt-proto"' : ""}>${next(node.content)}</p>`;
+        // versi/testi di canzoni: più righe brevi nello stesso paragrafo (Shift+Invio)
+        const lines = plainText(node).split("\n");
+        const isVerse = !mono && lines.length >= 2 && lines.every((l) => l.length <= 90);
+        const cls = mono ? "rt-proto" : isVerse ? "rt-verse" : "";
+
+        let inner = next(node.content);
+        if (isVerse) inner = inner.replace(/\n/g, "<br/>");
+        const html = `<p${cls ? ` class="${cls}"` : ""}>${inner}</p>`;
         if (state.proto && /THE WATER MUST REMAIN FREE/i.test(t)) state.proto = false;
         return html;
       }
